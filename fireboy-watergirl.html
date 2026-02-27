@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fireboy & Watergirl: Corporate Escape</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+  }
+
+  #game-wrapper {
+    position: relative;
+  }
+
+  #title-screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #0a0a0f 0%, #1a0520 50%, #0a0a1f 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 20px;
+  }
+
+  #title-screen h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 18px;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  .fire-text { color: #ff6b35; text-shadow: 0 0 20px #ff6b35, 0 0 40px #ff4400; }
+  .water-text { color: #4fc3f7; text-shadow: 0 0 20px #4fc3f7, 0 0 40px #0088ff; }
+  .subtitle { color: #888; font-size: 8px; margin-top: -10px; }
+  .subtitle2 { color: #ffcc00; font-size: 7px; text-shadow: 0 0 10px #ffcc00; }
+
+  .pixel-btn {
+    background: transparent;
+    border: 3px solid #ffcc00;
+    color: #ffcc00;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    padding: 12px 24px;
+    cursor: pointer;
+    text-shadow: 0 0 10px #ffcc00;
+    box-shadow: 0 0 15px #ffcc0055;
+    transition: all 0.2s;
+    animation: blink 1.2s infinite;
+  }
+  .pixel-btn:hover {
+    background: #ffcc0022;
+    box-shadow: 0 0 30px #ffcc0088;
+    transform: scale(1.05);
+    animation: none;
+  }
+
+  @keyframes blink { 50% { opacity: 0.4; } }
+
+  #canvas {
+    display: block;
+    image-rendering: pixelated;
+    border: 3px solid #333;
+    box-shadow: 0 0 40px #ff6b3533, 0 0 40px #4fc3f733;
+  }
+
+  #hud {
+    position: absolute;
+    top: 8px; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 12px;
+    pointer-events: none;
+  }
+
+  .hud-char {
+    font-size: 7px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hud-fire { color: #ff6b35; }
+  .hud-water { color: #4fc3f7; }
+
+  #level-display {
+    color: #ffcc00;
+    font-size: 7px;
+    text-shadow: 0 0 8px #ffcc00;
+  }
+
+  #joke-banner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #1a1a2e;
+    border: 3px solid #ffcc00;
+    color: #ffcc00;
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    padding: 20px 30px;
+    text-align: center;
+    max-width: 380px;
+    line-height: 1.4;
+    z-index: 50;
+    display: none;
+    box-shadow: 0 0 30px #ffcc0055;
+  }
+
+  #joke-banner .joke-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: #ff6b35;
+    margin-bottom: 12px;
+  }
+
+  #joke-banner .joke-btn {
+    margin-top: 15px;
+    display: inline-block;
+    background: #ffcc00;
+    color: #0a0a0f;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 8px 16px;
+    cursor: pointer;
+    border: none;
+  }
+
+  #controls-hint {
+    position: absolute;
+    bottom: 6px;
+    left: 0; right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    pointer-events: none;
+  }
+  .ctrl { color: #555; font-size: 6px; }
+  .ctrl span { color: #888; }
+
+  #scanlines {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 90;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+  }
+
+  #stars {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    z-index: -1;
+    overflow: hidden;
+  }
+
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle var(--d) infinite;
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.1; }
+    50% { opacity: 0.8; }
+  }
+</style>
+</head>
+<body>
+
+<div id="stars"></div>
+
+<div id="game-wrapper">
+  <canvas id="canvas" width="700" height="460"></canvas>
+  <div id="scanlines"></div>
+
+  <div id="title-screen">
+    <p class="subtitle2">✦ AN INDIE PIXEL ADVENTURE ✦</p>
+    <h1><span class="fire-text">🔥 FIREBOY</span><br>&<br><span class="water-text">💧 WATERGIRL</span></h1>
+    <p class="subtitle">CORPORATE ESCAPE</p>
+    <p style="color:#666; font-size:6px; margin-top:5px;">"Escape the 9-to-5 grind together!"</p>
+    <br>
+    <button class="pixel-btn" id="start-btn">▶ CLOCK IN</button>
+    <br>
+    <p style="color:#444; font-size:6px;">WASD / Arrow Keys · SPACE to jump</p>
+  </div>
+
+  <div id="hud">
+    <div class="hud-char hud-fire">🔥 <span id="fire-status">FIREBOY</span></div>
+    <div id="level-display">LEVEL <span id="lvl-num">1</span></div>
+    <div class="hud-char hud-water"><span id="water-status">WATERGIRL</span> 💧</div>
+  </div>
+
+  <div id="joke-banner">
+    <div class="joke-title">📋 LEVEL COMPLETE!</div>
+    <div id="joke-text">Loading joke...</div>
+    <button class="joke-btn" id="next-level-btn">NEXT SHIFT →</button>
+  </div>
+
+  <div id="controls-hint">
+    <div class="ctrl"><span>WASD</span> = Fireboy</div>
+    <div class="ctrl"><span>←→↑</span> = Watergirl</div>
+    <div class="ctrl"><span>Reach the EXIT DOOR together!</span></div>
+  </div>
+</div>
+
+<script>
+// ── Stars background ──
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const sz = Math.random() * 2.5 + 0.5;
+  s.style.cssText = `width:${sz}px;height:${sz}px;top:${Math.random()*100}vh;left:${Math.random()*100}vw;--d:${(Math.random()*3+1).toFixed(1)}s`;
+  starsEl.appendChild(s);
+}
+
+// ── Game Setup ──
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const TILE = 32;
+const GRAVITY = 0.55;
+const JUMP = -13;
+const SPEED = 3.5;
+
+// 9-5 jokes for level transitions
+const jokes = [
+  "\"Why did the employee eat his clock?\n He was working overtime... again.\"",
+  "\"My boss said 'dress for the job you WANT.'\nI came in as someone who's retired.\"",
+  "\"I told my boss I needed a raise.\nHe said 'I also need a raise.'\nNow we're both disappointed.\"",
+  "\"Monday: Ugh.\nTuesday: Ugh.\nWednesday: Ugh.\nThursday: Almost!\nFriday: Why is it only 9am?!\"",
+  "\"Work tip: Always look busy.\nEvery second of free time = new task.\"",
+  "\"The printer is broken AGAIN.\nFireboy tried to fix it. It's ash now. Progress.\"",
+  "\"Team building exercise:\nSurvive. That's it. That's the exercise.\"",
+  "\"Reply-all email chain:\nDay 1: FYI\nDay 3: Please stop\nDay 7: WHY IS THIS STILL GOING\"",
+];
+
+let jokeIndex = 0;
+
+// Level definitions
+// Each level: platforms, dancingBoxes, hazards, doors (fire+water), gems
+// Platform: {x,y,w,h,type:'solid'|'lava'|'water'|'dance'|'office'}
+// Dancing box: triggers animation when stood on
+// Gems: collect to unlock door
+
+function makeLevels() {
+  return [
+    // LEVEL 1 – The Monday Blues
+    {
+      name: "MONDAY MORNING",
+      bg: ['#0d1117','#1a1a2e'],
+      platforms: [
+        {x:0,y:H-TILE,w:W,h:TILE,type:'solid'}, // floor
+        {x:100,y:H-130,w:160,h:TILE,type:'solid'},
+        {x:350,y:H-180,w:160,h:TILE,type:'solid'},
+        {x:550,y:H-260,w:120,h:TILE,type:'solid'},
+        // Office decor blocks
+        {x:160,y:H-TILE,w:40,h:60,type:'office'},
+        {x:420,y:H-TILE,w:40,h:60,type:'office'},
+      ],
+      dancingBoxes: [
+        {x:110,y:H-130-TILE, label:'☕ COFFEE\nDANCE!'},
+        {x:360,y:H-180-TILE, label:'📊 PIVOT\nTABLE!'},
+      ],
+      lavaZones: [{x:240,y:H-TILE,w:100,h:TILE}],
+      waterZones: [],
+      fireGemPos: {x:560,y:H-260-30},
+      waterGemPos: {x:590,y:H-260-30},
+      fireDoor: {x:620,y:H-260-80},
+      waterDoor: {x:640,y:H-260-80},
+      fireStart: {x:50,y:H-60},
+      waterStart: {x:80,y:H-60},
+    },
+    // LEVEL 2 – The Meeting That Could Have Been An Email
+    {
+      name: "EMAIL MEETING ROOM",
+      bg: ['#0d1020','#121225'],
+      platforms: [
+        {x:0,y:H-TILE,w:200,h:TILE,type:'solid'},
+        {x:250,y:H-TILE,w:200,h:TILE,type:'solid'},
+        {x:500,y:H-TILE,w:200,h:TILE,type:'solid'},
+        {x:80,y:H-170,w:120,h:TILE,type:'solid'},
+        {x:300,y:H-210,w:140,h:TILE,type:'solid'},
+        {x:520,y:H-280,w:150,h:TILE,type:'solid'},
+        {x:180,y:H-310,w:100,h:TILE,type:'dance'},
+        {x:390,y:H-350,w:100,h:TILE,type:'dance'},
+      ],
+      dancingBoxes: [
+        {x:185,y:H-310-TILE, label:'📧 THIS\nCOULD BE\nAN EMAIL'},
+        {x:395,y:H-350-TILE, label:'🎤 SYNERGY\nDANCE'},
+      ],
+      lavaZones: [{x:200,y:H-TILE,w:50,h:TILE}],
+      waterZones: [{x:450,y:H-TILE,w:50,h:TILE}],
+      fireGemPos: {x:525,y:H-280-30},
+      waterGemPos: {x:555,y:H-280-30},
+      fireDoor: {x:580,y:H-280-80},
+      waterDoor: {x:600,y:H-280-80},
+      fireStart: {x:30,y:H-60},
+      waterStart: {x:60,y:H-60},
+    },
+    // LEVEL 3 – Annual Review
+    {
+      name: "ANNUAL REVIEW",
+      bg: ['#120810','#1a0d1a'],
+      platforms: [
+        {x:0,y:H-TILE,w:W,h:TILE,type:'solid'},
+        {x:50,y:H-120,w:80,h:TILE,type:'dance'},
+        {x:200,y:H-180,w:80,h:TILE,type:'dance'},
+        {x:350,y:H-240,w:80,h:TILE,type:'dance'},
+        {x:500,y:H-300,w:80,h:TILE,type:'dance'},
+        {x:580,y:H-380,w:120,h:TILE,type:'solid'},
+      ],
+      dancingBoxes: [
+        {x:55,y:H-120-TILE, label:'EXCEEDS\nEXPECTATIONS\n👔'},
+        {x:205,y:H-180-TILE, label:'MEETS\nEXPECTATIONS\n😐'},
+        {x:355,y:H-240-TILE, label:'NEEDS\nIMPROVEMENT\n😬'},
+        {x:505,y:H-300-TILE, label:'PIVOT!\n🔄'},
+      ],
+      lavaZones: [{x:130,y:H-TILE,w:70,h:TILE},{x:480,y:H-TILE,w:100,h:TILE}],
+      waterZones: [{x:280,y:H-TILE,w:70,h:TILE}],
+      fireGemPos: {x:590,y:H-380-30},
+      waterGemPos: {x:620,y:H-380-30},
+      fireDoor: {x:610,y:H-380-80},
+      waterDoor: {x:635,y:H-380-80},
+      fireStart: {x:30,y:H-60},
+      waterStart: {x:60,y:H-60},
+    },
+    // LEVEL 4 – Friday Escape! 
+    {
+      name: "FRIDAY FREEDOM!!",
+      bg: ['#0a1a0a','#0d2010'],
+      platforms: [
+        {x:0,y:H-TILE,w:140,h:TILE,type:'solid'},
+        {x:160,y:H-100,w:80,h:TILE,type:'dance'},
+        {x:280,y:H-160,w:80,h:TILE,type:'dance'},
+        {x:400,y:H-100,w:80,h:TILE,type:'dance'},
+        {x:520,y:H-180,w:80,h:TILE,type:'solid'},
+        {x:560,y:H-280,w:140,h:TILE,type:'dance'},
+        {x:420,y:H-360,w:120,h:TILE,type:'solid'},
+      ],
+      dancingBoxes: [
+        {x:162,y:H-100-TILE, label:'💃\nFRIDAY\nFEELING!'},
+        {x:282,y:H-160-TILE, label:'🕺\nIT\'S 5PM\nSOMEWHERE'},
+        {x:402,y:H-100-TILE, label:'🎉\nWEEKEND\nVIBES'},
+        {x:562,y:H-280-TILE, label:'🕺💃\nFINAL\nBOSS DANCE'},
+      ],
+      lavaZones: [{x:140,y:H-TILE,w:20,h:TILE},{x:360,y:H-TILE,w:40,h:TILE}],
+      waterZones: [{x:240,y:H-TILE,w:40,h:TILE}],
+      fireGemPos: {x:430,y:H-360-30},
+      waterGemPos: {x:460,y:H-360-30},
+      fireDoor: {x:450,y:H-360-80},
+      waterDoor: {x:470,y:H-360-80},
+      fireStart: {x:30,y:H-60},
+      waterStart: {x:60,y:H-60},
+    },
+  ];
+}
+
+// ── Player ──
+function makePlayer(x, y, type) {
+  return {
+    x, y, w: 24, h: 32,
+    vx: 0, vy: 0,
+    onGround: false,
+    type, // 'fire' | 'water'
+    danceTick: 0,
+    gemCollected: false,
+    atDoor: false,
+    alive: true,
+  };
+}
+
+// ── Input ──
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; e.preventDefault(); });
+window.addEventListener('keyup',   e => { keys[e.key] = false; });
+
+// ── State ──
+let state = 'title'; // 'title' | 'play' | 'joke' | 'win'
+let currentLevel = 0;
+let levels, fire, water, dancingBoxAnim;
+let tick = 0;
+
+function startGame() {
+  levels = makeLevels();
+  currentLevel = 0;
+  jokeIndex = 0;
+  loadLevel(currentLevel);
+  state = 'play';
+  document.getElementById('title-screen').style.display = 'none';
+}
+
+function loadLevel(idx) {
+  const lv = levels[idx];
+  fire  = makePlayer(lv.fireStart.x,  lv.fireStart.y,  'fire');
+  water = makePlayer(lv.waterStart.x, lv.waterStart.y, 'water');
+  dancingBoxAnim = {};
+  document.getElementById('lvl-num').textContent = idx + 1;
+  tick = 0;
+}
+
+// ── Physics ──
+function rectOverlap(a, b) {
+  return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+}
+
+function resolvePlayer(p, platforms) {
+  p.onGround = false;
+
+  platforms.forEach(pl => {
+    if (pl.type === 'lava' || pl.type === 'water') return;
+
+    const pw = pl.w, ph = pl.h;
+    if (rectOverlap(p, {x:pl.x,y:pl.y,w:pw,h:ph})) {
+      const overlapX = Math.min(p.x+p.w, pl.x+pw) - Math.max(p.x, pl.x);
+      const overlapY = Math.min(p.y+p.h, pl.y+ph) - Math.max(p.y, pl.y);
+
+      if (overlapY < overlapX) {
+        if (p.y + p.h/2 < pl.y + ph/2) {
+          p.y = pl.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        } else {
+          p.y = pl.y + ph;
+          p.vy = 0;
+        }
+      } else {
+        if (p.x + p.w/2 < pl.x + pw/2) p.x = pl.x - p.w;
+        else p.x = pl.x + pw;
+        p.vx = 0;
+      }
+    }
+  });
+}
+
+function updatePlayer(p, left, right, jump, level) {
+  if (!p.alive) return;
+
+  // Input
+  if (left)  p.vx -= 0.8;
+  if (right) p.vx += 0.8;
+  if (!left && !right) p.vx *= 0.75;
+  p.vx = Math.max(-SPEED, Math.min(SPEED, p.vx));
+
+  if (jump && p.onGround) { p.vy = JUMP; p.onGround = false; }
+
+  // Gravity
+  p.vy += GRAVITY;
+  p.vy = Math.min(p.vy, 18);
+
+  p.x += p.vx;
+  p.y += p.vy;
+
+  // Bounds
+  if (p.x < 0) p.x = 0;
+  if (p.x + p.w > W) p.x = W - p.w;
+  if (p.y > H + 50) { p.alive = false; return; }
+
+  resolvePlayer(p, level.platforms);
+
+  // Hazard zones
+  level.lavaZones && level.lavaZones.forEach(z => {
+    if (rectOverlap(p, {x:z.x,y:z.y,w:z.w,h:z.h})) {
+      if (p.type === 'water') { p.alive = false; }
+    }
+  });
+  level.waterZones && level.waterZones.forEach(z => {
+    if (rectOverlap(p, {x:z.x,y:z.y,w:z.w,h:z.h})) {
+      if (p.type === 'fire') { p.alive = false; }
+    }
+  });
+
+  // Gems
+  const gp = p.type === 'fire' ? level.fireGemPos : level.waterGemPos;
+  if (!p.gemCollected && gp) {
+    const gr = {x:gp.x, y:gp.y, w:20, h:20};
+    if (rectOverlap(p, gr)) p.gemCollected = true;
+  }
+
+  // Dancing box interactions
+  if (level.dancingBoxes) {
+    level.dancingBoxes.forEach((db, i) => {
+      const box = {x:db.x,y:db.y,w:TILE*2,h:TILE};
+      if (rectOverlap(p, box) && p.onGround) {
+        dancingBoxAnim[i] = (dancingBoxAnim[i] || 0) + 1;
+        p.danceTick = tick;
+      }
+    });
+  }
+  if (tick - p.danceTick > 10) p.danceTick = 0;
+
+  // Door
+  const door = p.type === 'fire' ? level.fireDoor : level.waterDoor;
+  if (door && p.gemCollected) {
+    const dr = {x:door.x,y:door.y,w:30,h:64};
+    p.atDoor = rectOverlap(p, dr);
+  }
+}
+
+// ── Drawing ──
+function drawBg(level) {
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, level.bg[0]);
+  grad.addColorStop(1, level.bg[1]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  // Pixel grid subtle
+  ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += TILE) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += TILE) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+}
+
+function drawPlatform(pl) {
+  const colors = {
+    solid: {top:'#3d3d5c', side:'#2a2a3f', pattern:'#444466'},
+    dance: {top:'#5c3d6b', side:'#3f2a4d', pattern:'#7744aa'},
+    office: {top:'#3d4a5c', side:'#2a3540', pattern:'#445566'},
+    lava:  {top:'#cc3300', side:'#991100', pattern:'#ff4400'},
+    water: {top:'#0044cc', side:'#003399', pattern:'#0066ff'},
+  };
+  const c = colors[pl.type] || colors.solid;
+
+  ctx.fillStyle = c.side;
+  ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+
+  ctx.fillStyle = c.top;
+  ctx.fillRect(pl.x, pl.y, pl.w, 10);
+
+  // Pattern
+  ctx.fillStyle = c.pattern;
+  for (let bx = pl.x + 4; bx < pl.x + pl.w - 4; bx += 12) {
+    ctx.fillRect(bx, pl.y + 3, 4, 4);
+  }
+
+  if (pl.type === 'lava') {
+    // Animated lava glow
+    const glow = Math.sin(tick*0.08)*0.3+0.7;
+    ctx.fillStyle = `rgba(255,100,0,${glow*0.3})`;
+    ctx.fillRect(pl.x, pl.y-4, pl.w, 8);
+    // Lava bubbles
+    for (let bx = pl.x+10; bx < pl.x+pl.w-10; bx+=25) {
+      const off = Math.sin(tick*0.1+bx)*3;
+      ctx.fillStyle = '#ff6600';
+      ctx.fillRect(bx, pl.y+3+off, 6, 6);
+    }
+    ctx.fillStyle = 'rgba(255,50,0,0.5)';
+    ctx.font = '11px serif';
+    // ctx.fillText('~ lava ~', pl.x+10, pl.y+20);
+  }
+  if (pl.type === 'water') {
+    const glow = Math.sin(tick*0.06)*0.3+0.7;
+    ctx.fillStyle = `rgba(0,100,255,${glow*0.3})`;
+    ctx.fillRect(pl.x, pl.y-4, pl.w, 8);
+    for (let bx = pl.x+10; bx < pl.x+pl.w-10; bx+=20) {
+      const off = Math.sin(tick*0.12+bx)*2;
+      ctx.fillStyle = 'rgba(100,180,255,0.6)';
+      ctx.fillRect(bx, pl.y+off, 8, 4);
+    }
+  }
+  if (pl.type === 'office') {
+    // Draw a tiny monitor
+    ctx.fillStyle = '#334';
+    ctx.fillRect(pl.x+5, pl.y-pl.h+5, pl.w-10, pl.h-15);
+    ctx.fillStyle = '#0f0';
+    ctx.font = '5px monospace';
+    ctx.fillText('> work.exe', pl.x+7, pl.y-pl.h+14);
+  }
+}
+
+function drawDancingBox(db, idx) {
+  const animCount = dancingBoxAnim[idx] || 0;
+  const dancing = animCount > 0 && tick - (tick - animCount) < 60;
+  const bx = db.x;
+  const by = db.y + (dancing ? Math.sin(tick*0.25)*4 : 0);
+  const bw = TILE*2, bh = TILE;
+
+  // Box
+  ctx.fillStyle = dancing ? '#7744cc' : '#554488';
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = dancing ? '#aa66ff' : '#7755aa';
+  ctx.fillRect(bx, by, bw, 6);
+
+  // Glow when dancing
+  if (dancing) {
+    ctx.shadowColor = '#aa66ff';
+    ctx.shadowBlur = 15;
+    ctx.strokeStyle = '#cc88ff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.shadowBlur = 0;
+  }
+
+  // Label
+  ctx.fillStyle = dancing ? '#ffdd66' : '#ccaaff';
+  ctx.font = dancing ? '5px "Press Start 2P"' : '5px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  const lines = db.label.split('\n');
+  lines.forEach((ln, i) => {
+    ctx.fillText(ln, bx + bw/2, by + 14 + i*9);
+  });
+  ctx.textAlign = 'left';
+}
+
+function drawGem(pos, type, collected) {
+  if (collected) return;
+  const pulse = Math.sin(tick*0.1)*3;
+  ctx.save();
+  ctx.translate(pos.x+10, pos.y+10+pulse);
+  if (type === 'fire') {
+    ctx.fillStyle = '#ff4400';
+    ctx.shadowColor = '#ff6600';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(0,-10); ctx.lineTo(8,5); ctx.lineTo(0,12); ctx.lineTo(-8,5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ff9966';
+    ctx.fillRect(-3,-4,6,6);
+  } else {
+    ctx.fillStyle = '#0066ff';
+    ctx.shadowColor = '#4499ff';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(0,-12); ctx.lineTo(8,0); ctx.lineTo(0,12); ctx.lineTo(-8,0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#88ccff';
+    ctx.fillRect(-3,-4,6,6);
+  }
+  ctx.restore();
+}
+
+function drawDoor(door, type, unlocked) {
+  if (!door) return;
+  const pulse = Math.sin(tick*0.07)*0.15+0.85;
+  const w=30, h=64;
+
+  ctx.fillStyle = type === 'fire' ? `rgba(80,20,0,${pulse})` : `rgba(0,20,80,${pulse})`;
+  ctx.fillRect(door.x, door.y, w, h);
+
+  // Door frame
+  ctx.strokeStyle = unlocked ? (type==='fire'?'#ff6600':'#0088ff') : '#555';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(door.x, door.y, w, h);
+
+  // Glow if unlocked
+  if (unlocked) {
+    ctx.shadowColor = type==='fire'?'#ff4400':'#0066ff';
+    ctx.shadowBlur = 20*pulse;
+    ctx.strokeRect(door.x, door.y, w, h);
+    ctx.shadowBlur = 0;
+  }
+
+  // Icon
+  ctx.font = '18px serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(type==='fire'?'🔥':'💧', door.x+w/2, door.y+28);
+  ctx.font = '7px "Press Start 2P"';
+  ctx.fillStyle = unlocked ? '#fff' : '#666';
+  ctx.fillText('EXIT', door.x+w/2, door.y+50);
+  ctx.textAlign = 'left';
+}
+
+function drawPlayer(p) {
+  if (!p.alive) {
+    // Death effect
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.font = '24px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.type==='fire'?'💨':'🌊', p.x+p.w/2, p.y);
+    ctx.restore();
+    return;
+  }
+
+  const cx = p.x + p.w/2;
+  const cy = p.y + p.h/2;
+  const isDancing = tick - p.danceTick < 20 && p.danceTick > 0;
+  const danceWobble = isDancing ? Math.sin(tick*0.4)*5 : 0;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(danceWobble*Math.PI/180);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.ellipse(0, p.h/2+2, p.w/2, 5, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  if (p.type === 'fire') {
+    // Body
+    ctx.fillStyle = '#cc2200';
+    ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    // Flames on head
+    const fx = Math.sin(tick*0.15)*3;
+    ctx.fillStyle = '#ff6600';
+    ctx.beginPath();
+    ctx.moveTo(-8, -p.h/2);
+    ctx.lineTo(-4+fx, -p.h/2-14);
+    ctx.lineTo(0, -p.h/2-8);
+    ctx.lineTo(4+fx, -p.h/2-16);
+    ctx.lineTo(8, -p.h/2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffcc00';
+    ctx.beginPath();
+    ctx.arc(0, -p.h/2-5, 4, 0, Math.PI*2);
+    ctx.fill();
+    // Eyes
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-7, -8, 6, 6);
+    ctx.fillRect(1, -8, 6, 6);
+    ctx.fillStyle = '#330000';
+    ctx.fillRect(-5, -6, 3, 4);
+    ctx.fillRect(3, -6, 3, 4);
+    // Arms running animation
+    const arm = Math.sin(tick*0.2)*6;
+    ctx.strokeStyle = '#cc2200';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-p.w/2, 2); ctx.lineTo(-p.w/2-8, 2+arm); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.w/2, 2); ctx.lineTo(p.w/2+8, 2-arm); ctx.stroke();
+  } else {
+    // Water body
+    ctx.fillStyle = '#0044aa';
+    ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    // Water droplet head
+    const wf = Math.sin(tick*0.1)*2;
+    ctx.fillStyle = '#0066ff';
+    ctx.beginPath();
+    ctx.arc(0, -p.h/2-6+wf, 10, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#88ccff';
+    ctx.beginPath();
+    ctx.arc(0, -p.h/2-6+wf, 5, 0, Math.PI*2);
+    ctx.fill();
+    // Eyes
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-7, -8, 6, 6);
+    ctx.fillRect(1, -8, 6, 6);
+    ctx.fillStyle = '#000033';
+    ctx.fillRect(-5, -6, 3, 4);
+    ctx.fillRect(3, -6, 3, 4);
+    // Water shimmer
+    ctx.fillStyle = 'rgba(100,180,255,0.4)';
+    const sh = Math.sin(tick*0.2+1)*4;
+    ctx.fillRect(-8, -p.h/2+sh, 5, 4);
+    // Arms
+    const arm = Math.sin(tick*0.2)*6;
+    ctx.strokeStyle = '#0044aa';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-p.w/2, 2); ctx.lineTo(-p.w/2-8, 2+arm); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.w/2, 2); ctx.lineTo(p.w/2+8, 2-arm); ctx.stroke();
+  }
+
+  // Dance indicator
+  if (isDancing) {
+    ctx.font = '14px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('♪', 0, -p.h/2-22);
+  }
+
+  ctx.restore();
+}
+
+function drawHazardLabels(level) {
+  ctx.font = '8px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  level.lavaZones && level.lavaZones.forEach(z => {
+    ctx.fillStyle = '#ff4400';
+    ctx.fillText('⚠ LAVA', z.x+z.w/2, z.y+H-TILE-5 < 0 ? z.y+15 : z.y-4);
+  });
+  level.waterZones && level.waterZones.forEach(z => {
+    ctx.fillStyle = '#0088ff';
+    ctx.fillText('⚠ FLOOD', z.x+z.w/2, z.y-4);
+  });
+  ctx.textAlign = 'left';
+}
+
+function drawLevelName(level) {
+  const pulse = Math.sin(tick*0.05)*0.3+0.7;
+  ctx.fillStyle = `rgba(255,200,0,${pulse*0.6})`;
+  ctx.font = '7px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  ctx.fillText('◆ ' + level.name + ' ◆', W/2, 24);
+  ctx.textAlign = 'left';
+}
+
+function drawWinScreen() {
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fillRect(0,0,W,H);
+
+  const pulse = Math.sin(tick*0.1)*0.2+0.8;
+  ctx.fillStyle = `rgba(255,200,0,${pulse})`;
+  ctx.font = '14px "Press Start 2P"';
+  ctx.textAlign = 'center';
+  ctx.fillText('🎉 YOU ESCAPED!', W/2, H/2-60);
+  ctx.font = '8px "Press Start 2P"';
+  ctx.fillStyle = '#aaa';
+  ctx.fillText('Fire & Water conquered the 9-to-5!', W/2, H/2-20);
+  ctx.fillStyle = '#ffcc00';
+  ctx.fillText('Freedom awaits!', W/2, H/2+10);
+  ctx.font = '7px "Press Start 2P"';
+  ctx.fillStyle = '#666';
+  ctx.fillText('(Until Monday)', W/2, H/2+35);
+
+  // Confetti
+  for (let i=0; i<30; i++) {
+    const cx = (Math.sin(tick*0.05+i)*0.5+0.5)*W;
+    const cy = ((tick*0.5+i*23)%H);
+    ctx.fillStyle = ['#ff6600','#0066ff','#ffcc00','#ff44cc','#44ffcc'][i%5];
+    ctx.fillRect(cx, cy, 6, 6);
+  }
+
+  ctx.font = '8px "Press Start 2P"';
+  ctx.fillStyle = Math.sin(tick*0.1)>0?'#fff':'#ffcc00';
+  ctx.fillText('PRESS R TO PLAY AGAIN', W/2, H/2+80);
+  ctx.textAlign = 'left';
+}
+
+function checkLevelComplete() {
+  return fire.alive && water.alive && fire.atDoor && water.atDoor;
+}
+
+// ── Game Loop ──
+function gameLoop() {
+  requestAnimationFrame(gameLoop);
+  tick++;
+
+  if (state !== 'play') {
+    if (state === 'win') {
+      drawBg({bg:['#0a0a0f','#0a1a0a']});
+      drawWinScreen();
+      if (keys['r'] || keys['R']) { state='title'; document.getElementById('title-screen').style.display='flex'; }
+    }
+    return;
+  }
+
+  const lv = levels[currentLevel];
+
+  // Controls: Fireboy = WASD, Watergirl = Arrow keys
+  const fLeft  = keys['a'] || keys['A'];
+  const fRight = keys['d'] || keys['D'];
+  const fJump  = keys['w'] || keys['W'] || keys[' '];
+  const wLeft  = keys['ArrowLeft'];
+  const wRight = keys['ArrowRight'];
+  const wJump  = keys['ArrowUp'];
+
+  updatePlayer(fire,  fLeft, fRight, fJump, lv);
+  updatePlayer(water, wLeft, wRight, wJump, lv);
+
+  // Respawn if dead
+  if (!fire.alive || !water.alive) {
+    setTimeout(() => { if(state==='play') loadLevel(currentLevel); }, 800);
+  }
+
+  // Check level complete
+  if (checkLevelComplete()) {
+    if (currentLevel < levels.length - 1) {
+      showJoke(() => {
+        currentLevel++;
+        loadLevel(currentLevel);
+      });
+    } else {
+      state = 'win';
+    }
+  }
+
+  // Draw
+  drawBg(lv);
+
+  lv.platforms.forEach(drawPlatform);
+  lv.lavaZones && lv.lavaZones.forEach(z => drawPlatform({...z, type:'lava'}));
+  lv.waterZones && lv.waterZones.forEach(z => drawPlatform({...z, type:'water'}));
+
+  lv.dancingBoxes && lv.dancingBoxes.forEach((db, i) => drawDancingBox(db, i));
+
+  drawGem(lv.fireGemPos,  'fire',  fire.gemCollected);
+  drawGem(lv.waterGemPos, 'water', water.gemCollected);
+
+  drawDoor(lv.fireDoor,  'fire',  fire.gemCollected);
+  drawDoor(lv.waterDoor, 'water', water.gemCollected);
+
+  drawPlayer(fire);
+  drawPlayer(water);
+
+  drawLevelName(lv);
+  // drawHazardLabels(lv); // optional
+}
+
+// ── Joke Banner ──
+function showJoke(cb) {
+  state = 'joke';
+  const banner = document.getElementById('joke-banner');
+  const jokeText = document.getElementById('joke-text');
+  jokeText.textContent = jokes[jokeIndex % jokes.length];
+  jokeIndex++;
+  banner.style.display = 'block';
+
+  document.getElementById('next-level-btn').onclick = () => {
+    banner.style.display = 'none';
+    state = 'play';
+    cb();
+  };
+}
+
+// ── Start ──
+document.getElementById('start-btn').onclick = startGame;
+
+gameLoop();
+</script>
+</body>
+</html>
